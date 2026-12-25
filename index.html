@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jarvis by Maaon Najam</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    background: radial-gradient(circle at center, #0a0e27 0%, #000 100%);
+    color: #00d4ff;
+    min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 25px 15px; overflow-x: hidden;
+  }
+
+  .orb-wrap { position: relative; width: 180px; height: 180px; margin-bottom: 10px; }
+  .orb {
+    width: 120px; height: 120px; border-radius: 50%;
+    position: absolute; top: 30px; left: 30px;
+    background: radial-gradient(circle, #00d4ff, #0066ff, transparent);
+    box-shadow: 0 0 55px #00d4ff, 0 0 110px #0066ff;
+    animation: pulse 2.2s infinite ease-in-out;
+    transition: all 0.3s;
+  }
+  .orb.listening { background: radial-gradient(circle, #ff0066, #ff3300, transparent); box-shadow: 0 0 75px #ff0066, 0 0 150px #ff3300; animation: pulse 0.7s infinite; }
+  .orb.speaking { background: radial-gradient(circle, #00ff88, #00d4ff, transparent); box-shadow: 0 0 80px #00ff88, 0 0 160px #00d4ff; animation: pulse 1s infinite; }
+  .orb.thinking { background: radial-gradient(circle, #ffaa00, #ff6600, transparent); box-shadow: 0 0 75px #ffaa00, 0 0 150px #ff6600; animation: pulse 1.4s infinite; }
+  @keyframes pulse { 0%,100% { transform: scale(1); opacity:.9; } 50% { transform: scale(1.12); opacity:1; } }
+
+  .ring { position: absolute; top: 50%; left: 50%; border: 2px solid rgba(0,212,255,.22); border-radius: 50%; transform: translate(-50%,-50%); animation: ripple 3s infinite ease-out; }
+  .ring:nth-child(2) { animation-delay: 1s; }
+  .ring:nth-child(3) { animation-delay: 2s; }
+  @keyframes ripple { 0% { width:120px; height:120px; opacity:.8; } 100% { width:230px; height:230px; opacity:0; } }
+
+  .wave { display: none; gap: 4px; height: 36px; align-items: center; justify-content: center; margin-bottom: 8px; }
+  .wave.active { display: flex; }
+  .wave span { display:block; width:5px; height:10px; background:linear-gradient(180deg,#00ff88,#00d4ff); border-radius:3px; animation: wave .9s infinite ease-in-out; }
+  .wave span:nth-child(2){animation-delay:.1s} .wave span:nth-child(3){animation-delay:.2s}
+  .wave span:nth-child(4){animation-delay:.3s} .wave span:nth-child(5){animation-delay:.4s}
+  .wave span:nth-child(6){animation-delay:.5s} .wave span:nth-child(7){animation-delay:.6s}
+  @keyframes wave { 0%,100%{height:10px} 50%{height:34px} }
+
+  h1 { font-size: 1.5rem; letter-spacing: 5px; margin-bottom: 2px; }
+  .sub { color: #555; font-size: 0.7rem; margin-bottom: 10px; letter-spacing: 2px; }
+  #status { color: #888; font-size: 0.78rem; margin-bottom: 10px; }
+
+  #chat {
+    max-width: 640px; width: 100%; height: 240px; overflow-y: auto;
+    padding: 10px; background: rgba(0,212,255,.05);
+    border: 1px solid rgba(0,212,255,.2); border-radius: 14px;
+    margin-bottom: 10px; display: flex; flex-direction: column; gap: 7px;
+    scroll-behavior: smooth;
+  }
+  #chat::-webkit-scrollbar { width: 5px; }
+  #chat::-webkit-scrollbar-thumb { background: #00d4ff55; border-radius: 3px; }
+  .msg { max-width: 85%; padding: 8px 14px; border-radius: 14px; font-size: 0.9rem; line-height: 1.4; animation: fadeIn .3s; }
+  @keyframes fadeIn { from{opacity:0; transform:translateY(8px)} to{opacity:1; transform:translateY(0)} }
+  .msg.user { align-self: flex-end; background: rgba(0,212,255,.18); border-bottom-right-radius: 4px; color: #cceeff; }
+  .msg.ai { align-self: flex-start; background: rgba(0,255,136,.1); border: 1px solid rgba(0,255,136,.25); border-bottom-left-radius: 4px; color: #b8ffe0; }
+  .msg.typing { color: #888; font-style: italic; }
+  .msg.reminder { align-self: center; background: rgba(255,170,0,.12); border: 1px solid rgba(255,170,0,.35); color: #ffdd99; font-size: .82rem; }
+
+  .controls { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; justify-content: center; }
+  button {
+    padding: 10px 22px; background: linear-gradient(135deg,#00d4ff,#0066ff);
+    color:#fff; border:none; border-radius: 22px; font-size:.88rem;
+    cursor:pointer; font-weight:bold; transition:.3s;
+  }
+  button:hover { transform: scale(1.05); box-shadow: 0 0 18px #00d4ff; }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  button.mic { background: linear-gradient(135deg,#ff0066,#ff3300); }
+  button.mic.active { background: linear-gradient(135deg,#00ff88,#00d4ff); box-shadow: 0 0 25px #00ff88; animation: pulse 1.5s infinite; }
+  button.rem { background: linear-gradient(135deg,#ffaa00,#ff6600); }
+
+  .input-row { display: flex; gap: 8px; max-width: 640px; width: 100%; }
+  .input-row input {
+    flex:1; padding: 10px 16px; background: rgba(0,212,255,.08);
+    border: 1px solid rgba(0,212,255,.3); border-radius: 22px;
+    color:#00d4ff; font-size:.88rem; outline:none;
+  }
+  .input-row input::placeholder { color:#555; }
+  .input-row input:focus { border-color:#00d4ff; box-shadow: 0 0 12px #00d4ff55; }
+  .input-row button { padding: 10px 18px; }
+
+  .hint { color:#444; font-size:.7rem; margin-top:8px; text-align:center; max-width:520px; }
+</style>
+</head>
+<body>
+
+  <div class="orb-wrap">
+    <div class="ring"></div><div class="ring"></div><div class="ring"></div>
+    <div class="orb" id="orb"></div>
+  </div>
+
+  <h1>JARVIS</h1>
+  <div class="sub">by MAAON NAJAM</div>
+  <div id="status">Ready</div>
+
+  <div class="wave" id="wave">
+    <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+  </div>
+
+  <div id="chat"></div>
+
+  <div class="controls">
+    <button class="mic" id="micBtn">🎤 Start Listening</button>
+    <button class="rem" id="remBtn">📅 Reminders</button>
+    <button id="clearBtn">🗑️ Clear</button>
+  </div>
+
+  <div class="input-row">
+    <input type="text" id="textInput" placeholder="Ya yahan likhein...">
+    <button id="sendBtn">Send</button>
+  </div>
+
+  <p class="hint">Start dabayein → continuously sunta rahega. Dobara dabayein → band. Try: "Tumhe kisne banaya?" · "Mujhe meeting ke liye jana hai" · "Remind me on 25 December about party"</p>
+
+<script src="https://js.puter.com/v2/"></script>
+<script>
+/* ================= ELEMENTS ================= */
+const orb = document.getElementById('orb');
+const status = document.getElementById('status');
+const chat = document.getElementById('chat');
+const wave = document.getElementById('wave');
+const micBtn = document.getElementById('micBtn');
+const remBtn = document.getElementById('remBtn');
+const clearBtn = document.getElementById('clearBtn');
+const textInput = document.getElementById('textInput');
+const sendBtn = document.getElementById('sendBtn');
+
+/* ================= STATE ================= */
+let continuousMode = false;   // user ne Start dabaya hai
+let currentlyListening = false;
+let recognition = null;
+let busy = false;
+let reminders = JSON.parse(localStorage.getItem('jarvis_reminders') || '[]');
+let meetingStep = 0;
+
+/* ================= CHAT ================= */
+function addMsg(text, who) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + who;
+  d.textContent = text;
+  chat.appendChild(d);
+  chat.scrollTop = chat.scrollHeight;
+  return d;
+}
+function showTyping() {
+  const d = document.createElement('div');
+  d.className = 'msg ai typing';
+  d.textContent = 'soch raha hoon...';
+  chat.appendChild(d);
+  chat.scrollTop = chat.scrollHeight;
+  return d;
+}
+
+/* ================= ORB STATE ================= */
+function setOrb(state) {
+  orb.classList.remove('listening','speaking','thinking');
+  wave.classList.remove('active');
+  if (state === 'listening') { orb.classList.add('listening'); status.textContent = 'Sunn raha hoon...'; }
+  else if (state === 'thinking') { orb.classList.add('thinking'); status.textContent = 'Soch raha hoon...'; }
+  else if (state === 'speaking') { orb.classList.add('speaking'); wave.classList.add('active'); status.textContent = 'Bol raha hoon...'; }
+  else status.textContent = continuousMode ? 'Ready (listening mode ON)' : 'Ready';
+}
+
+/* ================= SPEECH RECOGNITION ================= */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (SR) {
+  recognition = new SR();
+  recognition.lang = 'en-US';
+  recognition.continuous = true;        // continuous listening
+  recognition.interimResults = false;
+
+  recognition.onstart = () => {
+    currentlyListening = true;
+    setOrb('listening');
+  };
+
+  recognition.onresult = (e) => {
+    const last = e.results[e.results.length - 1];
+    if (!last.isFinal) return;
+    const text = last[0].transcript.trim();
+    if (!text) return;
+    addMsg(text, 'user');
+    handleInput(text);
+  };
+
+  recognition.onerror = (e) => {
+    // 'no-speech' is normal in continuous mode, ignore
+    if (e.error === 'no-speech') return;
+    if (e.error === 'aborted') return;
+    status.textContent = 'Error: ' + e.error;
+  };
+
+  recognition.onend = () => {
+    currentlyListening = false;
+    // If continuous mode still ON, restart listening (unless speaking/busy)
+    if (continuousMode && !busy) {
+      setTimeout(() => {
+        if (continuousMode && !currentlyListening && !busy) {
+          try { recognition.start(); } catch(_) {}
+        }
+      }, 400);
+    } else if (!continuousMode) {
+      updateMicUI();
+      if (!busy) setOrb('idle');
+    }
+  };
+} else {
+  micBtn.disabled = true;
+  micBtn.textContent = '🎤 Not supported';
+}
+
+function updateMicUI() {
+  if (continuousMode) {
+    micBtn.textContent = '⏹️ Stop Listening';
+    micBtn.classList.add('active');
+  } else {
+    micBtn.textContent = '🎤 Start Listening';
+    micBtn.classList.remove('active');
+  }
+}
+
+micBtn.addEventListener('click', () => {
+  if (!recognition) return;
+  if (continuousMode) {
+    // STOP
+    continuousMode = false;
+    updateMicUI();
+    try { recognition.stop(); } catch(_) {}
+    if (!busy) setOrb('idle');
+  } else {
+    // START
+    continuousMode = true;
+    updateMicUI();
+    try { recognition.start(); } catch(_) {}
+  }
+});
+
+/* ================= TEXT INPUT ================= */
+sendBtn.addEventListener('click', sendText);
+textInput.addEventListener('keydown', e => { if (e.key === 'Enter') sendText(); });
+function sendText() {
+  const val = textInput.value.trim();
+  if (!val || busy) return;
+  textInput.value = '';
+  addMsg(val, 'user');
+  handleInput(val);
+}
+clearBtn.addEventListener('click', () => { chat.innerHTML = ''; status.textContent = 'Ready'; meetingStep = 0; });
+
+/* ================= REMINDERS ================= */
+function saveReminders() { localStorage.setItem('jarvis_reminders', JSON.stringify(reminders)); }
+
+function parseDate(text) {
+  const lower = text.toLowerCase();
+  const months = { january:0, february:1, march:2, april:3, may:4, june:5, july:6, august:7, september:8, october:9, november:10, december:11,
+                   jan:0, feb:1, mar:2, apr:3, jun:5, jul:6, aug:7, sep:8, oct:9, nov:10, dec:11 };
+  if (lower.includes('today')) return new Date();
+  if (lower.includes('tomorrow')) { const d = new Date(); d.setDate(d.getDate()+1); return d; }
+  const m = lower.match(/(\d{1,2})\s+(jan\w*|feb\w*|mar\w*|apr\w*|may|jun\w*|jul\w*|aug\w*|sep\w*|oct\w*|nov\w*|dec\w*)(?:\s+(\d{4}))?/);
+  if (m) {
+    const day = parseInt(m[1]);
+    const mon = months[m[2].slice(0,3)] ?? months[m[2]];
+    const year = m[3] ? parseInt(m[3]) : new Date().getFullYear();
+    const d = new Date(year, mon, day);
+    if (d < new Date() && !m[3]) d.setFullYear(d.getFullYear()+1);
+    return d;
+  }
+  return null;
+}
+
+function addReminder(date, note) {
+  reminders.push({ date: date.toISOString(), note });
+  saveReminders();
+  scheduleReminder(reminders[reminders.length-1]);
+}
+
+function scheduleReminder(rem) {
+  const fireAt = new Date(rem.date);
+  fireAt.setHours(9, 0, 0, 0);
+  const delay = Math.max(0, fireAt.getTime() - Date.now());
+  if (delay > 0 && delay < 2147483647) {
+    setTimeout(() => {
+      const msg = `Reminder: ${rem.note}`;
+      addMsg(msg, 'reminder');
+      speak(msg);
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification('Jarvis Reminder', { body: msg });
+      }
+    }, delay);
+  }
+}
+
+function listReminders() {
+  if (reminders.length === 0) { speak("Koi reminder set nahi hai."); return; }
+  const sorted = [...reminders].sort((a,b) => new Date(a.date) - new Date(b.date));
+  sorted.forEach(r => {
+    const d = new Date(r.date).toLocaleDateString();
+    addMsg(`📅 ${d} — ${r.note}`, 'reminder');
+  });
+  speak(`Aapke ${reminders.length} reminders hain.`);
+}
+remBtn.addEventListener('click', listReminders);
+
+if ('Notification' in window && Notification.permission === 'default') {
+  Notification.requestPermission();
+}
+
+/* ================= MEETING PREP ================= */
+const meetingSteps = [
+  "Meeting ki tayari shuru karte hain. Pehla step: kya aapne meeting ka agenda tay kar liya hai?",
+  "Doosra step: kya aapne important documents aur notes ready kar liye hain?",
+  "Teesra step: kya aapne meeting ka time aur location confirm kar liya hai?",
+  "Chautha step: kya aapne apne points ya presentation ki practice kar li hai?",
+  "Paachwa step: kya aapne meeting ke baad ke action items ke baare mein socha hai?",
+  "Aakhri step: kya aapne apna phone silent aur laptop charge kar liya hai?",
+  "Shabaash! Aap meeting ke liye tayar hain. Best of luck!"
+];
+function startMeetingPrep() {
+  meetingStep = 1;
+  speak(meetingSteps[0]);
+  addMsg(meetingSteps[0], 'ai');
+}
+function continueMeetingPrep(userText) {
+  const yes = /haan|ha|yes|ji|kar liya|done|ready|tayar/i.test(userText);
+  const no  = /nahi|no|nahin|abhi nahi/i.test(userText);
+  if (no) {
+    const tip = "Koi baat nahi, pehle us step ko poora karein, phir mujhe bataiye. Main intezaar kar raha hoon.";
+    speak(tip); addMsg(tip, 'ai'); return true;
+  }
+  if (yes || meetingStep > 0) {
+    if (meetingStep < meetingSteps.length - 1) {
+      meetingStep++;
+      speak(meetingSteps[meetingStep - 1]);
+      addMsg(meetingSteps[meetingStep - 1], 'ai');
+    } else {
+      speak(meetingSteps[meetingSteps.length - 1]);
+      addMsg(meetingSteps[meetingSteps.length - 1], 'ai');
+      meetingStep = 0;
+    }
+    return true;
+  }
+  return false;
+}
+
+/* ================= MAIN HANDLER ================= */
+function handleInput(text) {
+  const t = text.toLowerCase().trim();
+
+  // Meeting prep continuation
+  if (meetingStep > 0) {
+    if (/^(haan|ha|yes|ji|done|kar liya|ready|tayar)/i.test(t) || /^(nahi|no|nahin)/i.test(t)) {
+      continueMeetingPrep(t); return;
+    }
+    if (t.includes('cancel') || t.includes('band') || t.includes('ruko')) {
+      meetingStep = 0; speak("Theek hai, meeting tayari cancel."); return;
+    }
+  }
+
+  // Identity
+  if (t.includes('kisne banaya') || t.includes('who made you') || t.includes('who created you') ||
+      t.includes('tumhe kisne') || t.includes('tumko kisne') || t.includes('banaya kisne')) {
+    const reply = "Mujhe Maaon Najam ne banaya hai.";
+    speak(reply); addMsg(reply, 'ai'); return;
+  }
+  if (t.includes('tumhara naam') || t.includes('your name')) {
+    const reply = "Mera naam Jarvis hai, aur mujhe Maaon Najam ne banaya hai.";
+    speak(reply); addMsg(reply, 'ai'); return;
+  }
+
+  // Meeting prep start
+  if ((t.includes('meeting') && (t.includes('jana') || t.includes('jaana') || t.includes('tayari') || t.includes('prep'))) ||
+      t.includes('meeting ke liye')) {
+    startMeetingPrep(); return;
+  }
+
+  // Reminder add
+  if (t.includes('remind') || t.includes('yaad dil') || t.includes('reminder')) {
+    const date = parseDate(t);
+    if (date) {
+      const noteMatch = t.match(/(?:about|ke baare|bare|liye|ka|ki)\s+(.+)/);
+      const note = noteMatch ? noteMatch[1].replace(/\.$/, '').trim() : 'Reminder';
+      addReminder(date, note);
+      const reply = `Theek hai, main aapko ${date.toLocaleDateString()} ko yaad dila doonga: ${note}`;
+      speak(reply); addMsg(reply, 'ai'); return;
+    } else {
+      const reply = "Kis date ko yaad dilana hai? Boliye: remind me on 25 December about party.";
+      speak(reply); addMsg(reply, 'ai'); return;
+    }
+  }
+
+  // Time / Date
+  if (t.includes('time') || t.includes('waqt') || t.includes('samay')) {
+    const reply = "Abhi time hai " + new Date().toLocaleTimeString();
+    speak(reply); addMsg(reply, 'ai'); return;
+  }
+  if (t.includes('date') || t.includes('tareekh')) {
+    const reply = "Aaj hai " + new Date().toLocaleDateString();
+    speak(reply); addMsg(reply, 'ai'); return;
+  }
+
+  // WhatsApp
+  if (t.includes('whatsapp')) {
+    const phone = t.match(/\d{10,15}/);
+    if (phone) {
+      const msgMatch = t.match(/whatsapp\s+\d+\s+(.+)/);
+      const msg = msgMatch ? msgMatch[1] : 'Hello from Jarvis';
+      speak("WhatsApp khol raha hoon");
+      window.open(`https://wa.me/${phone[0]}?text=${encodeURIComponent(msg)}`, '_blank');
+      return;
+    }
+    speak("Phone number bataiye."); return;
+  }
+
+  // Email
+  if (t.includes('email') || t.includes('mail')) {
+    const email = t.match(/[\w.-]+@[\w.-]+\.\w+/);
+    if (email) {
+      const subjMatch = t.match(/(?:about|regarding|subject)\s+(.+)/);
+      const subj = subjMatch ? subjMatch[1] : 'Message from Jarvis';
+      speak("Email khol raha hoon");
+      window.location.href = `mailto:${email[0]}?subject=${encodeURIComponent(subj)}`;
+      return;
+    }
+    speak("Email address bataiye."); return;
+  }
+
+  // Search / open
+  if (t.includes('search')) {
+    const q = t.replace('search','').trim();
+    if (q) { speak("Searching " + q); window.open('https://www.google.com/search?q=' + encodeURIComponent(q), '_blank'); }
+    return;
+  }
+  if (t.includes('open youtube')) { speak("Opening YouTube"); window.open('https://youtube.com','_blank'); return; }
+  if (t.includes('open google')) { speak("Opening Google"); window.open('https://google.com','_blank'); return; }
+  if (t.includes('open gmail')) { speak("Opening Gmail"); window.open('https://mail.google.com','_blank'); return; }
+
+  // Basic chat
+  if (t === 'hello' || t === 'hi' || t.includes('salam') || t.includes('assalam')) {
+    speak("Hello! Main Jarvis hoon, Maaon Najam ne mujhe banaya hai. Kaise madad karoon?");
+    addMsg("Hello! Kaise madad karoon?", 'ai'); return;
+  }
+  if (t.includes('joke')) {
+    const jokes = [
+      "Why don't scientists trust atoms? Because they make up everything!",
+      "I told my computer I needed a break. It said: no problem, I'll go to sleep.",
+      "Why did the developer go broke? Because he used up all his cache!"
+    ];
+    const j = jokes[Math.floor(Math.random()*jokes.length)];
+    speak(j); addMsg(j, 'ai'); return;
+  }
+  if (t.includes('thank')) {
+    speak("You're welcome! Maaon Najam ko dhanyavaad."); return;
+  }
+
+  // Fallback AI
+  askAI(text);
+}
+
+/* ================= AI (Puter.js) ================= */
+async function askAI(prompt) {
+  if (busy) return;
+  busy = true;
+  setOrb('thinking');
+  const typingEl = showTyping();
+  try {
+    const response = await puter.ai.chat(prompt);
+    const reply = (response?.text || response?.message?.content || String(response)).trim();
+    typingEl.remove();
+    addMsg(reply, 'ai');
+    speak(reply);
+  } catch (err) {
+    typingEl.remove();
+    addMsg('Error: ' + (err.message || 'AI se baat nahi ho payi'), 'ai');
+    setOrb('idle');
+  } finally {
+    busy = false;
+  }
+}
+
+/* ================= SPEECH SYNTHESIS ================= */
+function speak(text) {
+  if (!window.speechSynthesis) { setOrb('idle'); return; }
+  speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = 'en-US'; utter.rate = 1; utter.pitch = 1;
+  utter.onstart = () => setOrb('speaking');
+  utter.onend = () => {
+    setOrb('idle');
+    // after speaking, if continuous mode, make sure mic restarts
+    if (continuousMode && !currentlyListening) {
+      setTimeout(() => {
+        if (continuousMode && !currentlyListening) {
+          try { recognition.start(); } catch(_) {}
+        }
+      }, 300);
+    }
+  };
+  utter.onerror = () => {
+    setOrb('idle');
+    if (continuousMode && !currentlyListening) {
+      setTimeout(() => { try { recognition.start(); } catch(_) {} }, 300);
+    }
+  };
+  speechSynthesis.speak(utter);
+}
+
+/* ================= RESCHEDULE REMINDERS ================= */
+reminders.forEach(scheduleReminder);
+</script>
+</body>
+</html>
